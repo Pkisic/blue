@@ -38,6 +38,7 @@ dependencies:
   nearby_connections: ^3.3.0
   path_provider: ^2.0.13
   image_picker: ^0.8.7
+  flutter_blue: ^0.8.0
 
 dev_dependencies:
   flutter_test:

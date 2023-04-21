@@ -1,3 +1,4 @@
+import 'package:blue_chat/blues_screen.dart';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -73,6 +74,12 @@ class _MyHomePageState extends State<MyHomePage> {
                 height: 150,
                 child: IconButton(
                   onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const BluesScreen(),
+                      ),
+                    );
                     final snackBar = SnackBar(
                       content: Text(controller.text),
                       action: SnackBarAction(
