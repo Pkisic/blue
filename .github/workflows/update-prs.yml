@@ -1,0 +1,32 @@
+name: update-prs
+# After every merge to main: bring each open PR up to date with main and rerun its CI,
+# so it is ready to merge. Merging itself stays manual.
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          for n in $(gh pr list -R "$REPO" --state open --base main --json number --jq '.[].number'); do
+            branch=$(gh pr view "$n" -R "$REPO" --json headRefName --jq .headRefName)
+            behind=$(gh api "repos/$REPO/compare/main...$branch" --jq .behind_by)
+            [ "$behind" = 0 ] && { echo "#$n up to date"; continue; }
+            if gh api -X PUT "repos/$REPO/pulls/$n/update-branch" >/dev/null 2>&1; then
+              sleep 5
+              # Commits made with GITHUB_TOKEN don't trigger pull_request CI; dispatch it explicitly.
+              gh workflow run factory-ci.yml -R "$REPO" --ref "$branch"
+              echo "#$n updated, CI started"
+            else
+              gh pr comment "$n" -R "$REPO" --body "Could not update this branch from main automatically (conflict?). Resolve conflicts, then CI will rerun."
+              echo "#$n conflict"
+            fi
+          done
