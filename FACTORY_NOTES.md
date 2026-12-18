@@ -1,17 +1,13 @@
-# Factory notes: 001-revive
+# Factory notes
 
-- `flutter build apk --debug` could not be checked locally. The sandbox mounts `~/.gradle`
-  read-only, and with a writable `GRADLE_USER_HOME` Gradle fails right away with
-  "The settings are not yet available for build". A pristine `flutter create` project fails
-  the same way, so this comes from the environment, not from this repo. CI runs the APK build.
-- nearby_connections 4.x removed its permission/location helpers. `lib/search_screen.dart` now
-  uses `permission_handler`. `enableLocationServices` has no direct equivalent, so that button
-  requests the location permission and reports whether the location service is on.
-- flutter_blue_plus 2.x: `connect()` uses `License.nonprofit` (`License.free` is deprecated;
-  this is a personal prototype). `isDiscoveringServices` and the `services` stream were removed
-  with no replacement. The device screen now shows a refresh button without a spinner and polls
-  `servicesList`. `BluetoothConnectionState` has no `connecting` state, so the initial state
-  shown is `disconnected`.
-- `lib/search_screen.dart` is still not imported anywhere. It compiles and passes lint but is
-  not wired into the app.
-- `pubspec.lock` was gitignored. It is now committed (recommended for apps; the approved plan lists it).
+## 002 rooms core
+- Password check: HMAC-SHA256 challenge-response, documented in
+  `lib/core/password_proof.dart`. Verifier = SHA-256('blue-room-v1|room|password');
+  only the verifier is stored by the host, nothing secret goes on the wire.
+- `RoomClient` takes no `Random` (the plan listed one): the client needs no
+  randomness, so the parameter would be dead code.
+- Frames are sent through a `SendQueue` so they leave in call order even on a
+  real async transport.
+- `JoinResult` has `rejected` (e.g. blank name) and `connectionLost` besides
+  `joined` / `wrongPassword`.
+- Order is per sender (send order); the sender echoes its own messages locally.
