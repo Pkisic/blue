@@ -33,7 +33,8 @@ Future<void> _send(WidgetTester tester, String text) async {
 
 Future<RoomClient> _benJoins(TestWorld world) async {
   final ben = RoomClient(world.network.peer('ben'));
-  final room = await ben.discoverRooms().firstWhere((r) => r.roomName == 'Kafa');
+  final room =
+      await ben.discoverRooms().firstWhere((r) => r.roomName == 'Kafa');
   await ben.join(room, name: 'Ben', password: 'pw');
   return ben;
 }

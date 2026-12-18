@@ -25,7 +25,8 @@ void main() {
     await world.hostRoom(roomName: 'Kafa', hostName: 'Hana');
     await world.hostRoom(endpointId: 'host2', roomName: 'Studio');
     final ben = RoomClient(world.network.peer('ben'));
-    final kafa = await ben.discoverRooms().firstWhere((r) => r.roomName == 'Kafa');
+    final kafa =
+        await ben.discoverRooms().firstWhere((r) => r.roomName == 'Kafa');
     await ben.join(kafa, name: 'Ben', password: 'pw');
 
     await pumpBlue(tester, world);

@@ -54,7 +54,8 @@ void main() {
     expect(name.fontVariations, contains(const FontVariation('wght', 500)));
     final text = BlueType.text(BlueType.body, BlueColors.light.ink);
     expect(text.fontVariations, contains(const FontVariation('wght', 400)));
-    expect(text.fontVariations, isNot(contains(const FontVariation('wdth', 125))));
+    expect(
+        text.fontVariations, isNot(contains(const FontVariation('wdth', 125))));
     final primary = BlueType.primary(BlueType.body, BlueColors.light.ink);
     expect(primary.fontVariations, contains(const FontVariation('wght', 500)));
   });

@@ -19,11 +19,13 @@ void main() {
     final nameField = tester.widget<TextField>(fieldWithHint('Room name'));
     expect(nameField.style!.fontVariations,
         contains(const FontVariation('wdth', 125)));
-    expect(tester.widget<RoundControl>(control('Start room')).onPressed, isNull);
+    expect(
+        tester.widget<RoundControl>(control('Start room')).onPressed, isNull);
 
     await tester.enterText(fieldWithHint('Room name'), 'Kafa');
     await tester.pump();
-    expect(tester.widget<RoundControl>(control('Start room')).onPressed, isNull);
+    expect(
+        tester.widget<RoundControl>(control('Start room')).onPressed, isNull);
     await tester.enterText(fieldWithHint('Password'), 'pw');
     await tester.pump();
     await tester.tap(control('Start room'));

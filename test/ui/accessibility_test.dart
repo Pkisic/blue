@@ -12,8 +12,8 @@ void main() {
     await world.hostRoom(roomName: 'Kafa');
     await pumpBlue(tester, world);
     expect(find.bySemanticsLabel('Create room'), findsOneWidget);
-    expect(tester.getSize(control('Create room')).width,
-        greaterThanOrEqualTo(48));
+    expect(
+        tester.getSize(control('Create room')).width, greaterThanOrEqualTo(48));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();

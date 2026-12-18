@@ -24,8 +24,7 @@ void main() {
         contains(const FontVariation('wdth', 125)));
   });
 
-  testWidgets('the round confirm appears once a name is typed',
-      (tester) async {
+  testWidgets('the round confirm appears once a name is typed', (tester) async {
     final world = TestWorld(name: null);
     await pumpBlue(tester, world);
 

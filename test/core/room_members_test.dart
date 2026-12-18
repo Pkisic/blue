@@ -46,8 +46,10 @@ void main() {
         const AcceptedFrame('Ben', members: ['Ben', 'Ana']).encode());
     expect(frame, isA<AcceptedFrame>());
     expect((frame as AcceptedFrame).members, ['Ben', 'Ana']);
-    expect((Frame.decode(const AcceptedFrame('Ben').encode()) as AcceptedFrame)
-        .members, isEmpty);
+    expect(
+        (Frame.decode(const AcceptedFrame('Ben').encode()) as AcceptedFrame)
+            .members,
+        isEmpty);
   });
 
   test('client receives the member list on accept and tracks joined/left',

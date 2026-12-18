@@ -14,7 +14,12 @@ void main() {
 
     expect(find.text(_message), findsOneWidget);
     expect(find.text('Allow'), findsOneWidget);
-    expect(find.byType(ButtonStyleButton), findsOneWidget);
+    // ButtonStyleButton is abstract, so match any subtype (TextButton, the
+    // M3 IconButton, ...): exactly one action on screen.
+    expect(
+      find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      findsOneWidget,
+    );
     expect(world.me.activeDiscoveries, 0);
     expect(find.byType(PulseField), findsNothing);
     expect(find.text('No rooms nearby yet'), findsNothing);

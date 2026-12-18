@@ -33,6 +33,7 @@ class RoomHost {
 
   final _queue = SendQueue();
   final _messages = StreamController<ChatMessage>.broadcast();
+  final _membersChanged = StreamController<void>.broadcast();
   final Map<String, _PendingJoin> _pending = {};
   final Map<String, String> _members = {};
   final List<StreamSubscription<Object>> _subscriptions = [];
@@ -42,6 +43,12 @@ class RoomHost {
 
   /// Names of joined members, in join order (the host not included).
   List<String> get memberNames => List.unmodifiable(_members.values);
+
+  /// Everyone in the room: the host first, then members in join order.
+  List<String> get members => List.unmodifiable([hostName, ..._members.values]);
+
+  /// Fires whenever [members] changes.
+  Stream<void> get membersChanged => _membersChanged.stream;
 
   /// Starts advertising the room and accepting joiners.
   Future<void> start() async {
@@ -61,8 +68,10 @@ class RoomHost {
 
   /// Stops advertising and disconnects everyone.
   Future<void> close() async {
+    // Not awaited: there is nothing to wait for, and awaiting a broadcast
+    // cancel resumes outside the caller's zone (stalls fake-async tests).
     for (final sub in _subscriptions) {
-      await sub.cancel();
+      unawaited(sub.cancel());
     }
     _subscriptions.clear();
     final endpoints = {..._members.keys, ..._pending.keys};
@@ -108,9 +117,10 @@ class RoomHost {
       _reject(id, RejectedFrame.wrongPassword);
       return;
     }
+    _sendTo(id, AcceptedFrame(hostName, members: members));
     _members[id] = pending.name;
-    _sendTo(id, AcceptedFrame(hostName));
     _announce('${pending.name} joined');
+    _onMembersChanged();
   }
 
   void _onChat(String id, String text) {
@@ -131,7 +141,16 @@ class RoomHost {
     final name = _members.remove(id);
     if (name == null) return false;
     _announce('$name left');
+    _onMembersChanged();
     return true;
+  }
+
+  void _onMembersChanged() {
+    _membersChanged.add(null);
+    if (_subscriptions.isEmpty) return;
+    _queue.add(
+      () => _transport.advertise(roomName, memberCount: 1 + _members.length),
+    );
   }
 
   void _announce(String text) {
