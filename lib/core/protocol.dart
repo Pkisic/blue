@@ -22,7 +22,13 @@ sealed class Frame {
         'joinRequest' => JoinRequestFrame(json['name'] as String),
         'challenge' => ChallengeFrame(base64.decode(json['nonce'] as String)),
         'proof' => ProofFrame(base64.decode(json['mac'] as String)),
-        'accepted' => AcceptedFrame(json['hostName'] as String),
+        'accepted' => AcceptedFrame(
+            json['hostName'] as String,
+            members: [
+              for (final m in (json['members'] as List<dynamic>? ?? const []))
+                m as String,
+            ],
+          ),
         'rejected' => RejectedFrame(json['reason'] as String),
         'chat' => ChatFrame(
             sender: json['sender'] as String,
@@ -77,17 +83,19 @@ class ProofFrame extends Frame {
   Map<String, Object?> toFields() => {'mac': base64.encode(mac)};
 }
 
-/// Host → joiner: the joiner is now a member.
+/// Host → joiner: the joiner is now a member. [members] lists who was
+/// already in the room (host first); the joiner's own "joined" line follows.
 class AcceptedFrame extends Frame {
-  const AcceptedFrame(this.hostName);
+  const AcceptedFrame(this.hostName, {this.members = const []});
 
   final String hostName;
+  final List<String> members;
 
   @override
   String get type => 'accepted';
 
   @override
-  Map<String, Object?> toFields() => {'hostName': hostName};
+  Map<String, Object?> toFields() => {'hostName': hostName, 'members': members};
 }
 
 /// Host → joiner: the join was refused.

@@ -39,7 +39,6 @@ dependencies:
   nearby_connections: ^4.3.0
   path_provider: ^2.1.6
   image_picker: ^1.2.4
-  flutter_blue_plus: ^2.3.17
   permission_handler: ^13.1.1
 
 dev_dependencies:
@@ -63,6 +62,13 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Martian Grotesk variable font (wght 100-1000, wdth 75-200), SIL OFL 1.1;
+  # licence in assets/fonts/OFL.txt. Bundled so the app runs offline.
+  fonts:
+    - family: MartianGrotesk
+      fonts:
+        - asset: assets/fonts/MartianGrotesk-VF.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

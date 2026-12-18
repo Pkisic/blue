@@ -1,10 +1,14 @@
-import 'package:blue_chat/main.dart';
+import 'package:blue_chat/ui/name_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() {
-  testWidgets('app starts on the home page', (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+import 'fakes/fake_services.dart';
 
-    expect(find.text('Flutter Demo Home Page'), findsOneWidget);
+void main() {
+  testWidgets('the app runs on fakes only and starts on the name screen',
+      (tester) async {
+    final world = TestWorld(name: null);
+    await pumpBlue(tester, world);
+    expect(find.byType(NameScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

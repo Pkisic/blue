@@ -5,12 +5,18 @@ Flutter prototype of a Bluetooth / Nearby Connections chat app, built for Androi
 
 ## Screens
 
-- `lib/main.dart`: `MyApp` and the home page ("Flutter Demo Home Page"). It has a user-name
-  field and a Bluetooth button that opens the BLE screen.
-- `lib/blues_screen.dart`: BLE flow on `flutter_blue_plus`: adapter state → find devices
-  (scan/connected list) → device screen (services, characteristics, descriptors, MTU).
-- `lib/search_screen.dart`: Nearby Connections demo (permissions via `permission_handler`,
-  advertise/discover, bytes and file payloads). It is standalone and nothing imports it yet.
+The look and words follow `docs/DESIGN.md` ("the signal field"); tokens live in
+`lib/ui/theme.dart`, the only file allowed colour or font-size literals.
+
+- `lib/main.dart`: runs `BlueApp` with the real services (`lib/app/real_services.dart`).
+- `lib/ui/app.dart`: `BlueApp`, which shows `NameScreen` on first launch and `HomeScreen` after that.
+- `lib/ui/home_screen.dart`: discovery (scans while visible, pulse), inline join with a
+  password, inline create, and the permission prompt (`permission_view.dart`).
+- `lib/ui/chat/`: `ChatScreen` and `RoomSession` (one adapter over `RoomHost`/`RoomClient`).
+- `lib/core/`: rooms protocol (pure Dart, no plugins). `lib/transport/nearby_transport.dart`
+  implements `ChatTransport` on `nearby_connections`.
+- UI talks to plugins only through `AppServices` (`lib/app/services.dart`): transport
+  factory, `NameStore`, `PermissionGate`.
 
 ## Gate commands
 
@@ -26,9 +32,13 @@ CI also runs `flutter build apk --debug`.
 
 ## Testing rules
 
-- Widget tests must not call platform-channel plugins (`flutter_blue_plus`,
-  `nearby_connections`, `permission_handler`, `image_picker`, `path_provider`). Test
-  screens that make no plugin calls on first build, or guard/inject the plugin calls.
+- Widget tests must not call platform-channel plugins (`nearby_connections`,
+  `permission_handler`, `image_picker`, `path_provider`). Pass fakes through
+  `AppServices` (see `test/fakes/fake_services.dart`: `TestWorld`, `pumpBlue`).
+- The discovery pulse animates forever: use `settle(tester)` / `pump(duration)`, not
+  `pumpAndSettle`.
+- In `testWidgets`, never `await` a broadcast-subscription `cancel()` in lib code: it
+  resumes in the root zone and stalls fake async.
 - Real radio behaviour is tested manually on two devices.
 
 ## Android

@@ -32,6 +32,9 @@ class RoomClient {
   final ChatTransport _transport;
   final _queue = SendQueue();
   final _messages = StreamController<ChatMessage>.broadcast();
+  final _membersChanged = StreamController<void>.broadcast();
+  final _connection = StreamController<bool>.broadcast();
+  final List<String> _members = [];
 
   _State _state = _State.idle;
   String? _hostEndpoint;
@@ -46,8 +49,48 @@ class RoomClient {
 
   bool get isJoined => _state == _State.joined;
 
-  /// Rooms advertised nearby.
-  Stream<DiscoveredRoom> discoverRooms() => _transport.discoverRooms();
+  /// Whether the link to the host is up (only true while joined).
+  bool get isConnected => _state == _State.joined;
+
+  /// Emits [isConnected] whenever it changes.
+  Stream<bool> get connection => _connection.stream;
+
+  /// Name of the room being joined or joined.
+  String? get roomName => _roomName;
+
+  /// This client's own name in the room being joined or joined.
+  String? get name => _name;
+
+  /// Name of the host, known once joined.
+  String? get hostName => _hostName;
+
+  /// Everyone in the room as far as this client knows, host first.
+  List<String> get members => List.unmodifiable(_members);
+
+  /// Fires whenever [members] changes.
+  Stream<void> get membersChanged => _membersChanged.stream;
+
+  /// Rooms advertised nearby. Cancelling the subscription stops discovery
+  /// without waiting for the radio to confirm.
+  Stream<DiscoveredRoom> discoverRooms() {
+    late final StreamController<DiscoveredRoom> controller;
+    StreamSubscription<DiscoveredRoom>? source;
+    controller = StreamController<DiscoveredRoom>(
+      onListen: () {
+        source = _transport.discoverRooms().listen(
+              controller.add,
+              onError: controller.addError,
+              onDone: controller.close,
+            );
+      },
+      onPause: () => source?.pause(),
+      onResume: () => source?.resume(),
+      onCancel: () {
+        unawaited(source?.cancel());
+      },
+    );
+    return controller.stream;
+  }
 
   /// Joins [room] as [name], proving knowledge of [password].
   Future<JoinResult> join(
@@ -88,7 +131,10 @@ class RoomClient {
     final wasJoined = _state == _State.joined;
     _state = _State.idle;
     _finishJoin(JoinResult.connectionLost);
-    if (wasJoined) _sendToHost(const LeaveFrame());
+    if (wasJoined) {
+      _connection.add(false);
+      _sendToHost(const LeaveFrame());
+    }
     await _queue.add(() => _transport.disconnect(host));
   }
 
@@ -103,6 +149,7 @@ class RoomClient {
       case ChatFrame(:final sender, :final text):
         _messages.add(ChatMessage.text(sender, text));
       case SystemFrame(:final text):
+        _trackMembers(text);
         _messages.add(ChatMessage.system(text));
       default:
         break;
@@ -114,10 +161,15 @@ class RoomClient {
       case ChallengeFrame(:final nonce):
         final verifier = PasswordVerifier.derive(_roomName!, _password!);
         _sendToHost(ProofFrame(verifier.proof(nonce, _name!)));
-      case AcceptedFrame(:final hostName):
+      case AcceptedFrame(:final hostName, :final members):
         _hostName = hostName;
         _password = null;
         _state = _State.joined;
+        _members
+          ..clear()
+          ..addAll(members.isEmpty ? [hostName] : members);
+        _membersChanged.add(null);
+        _connection.add(true);
         _finishJoin(JoinResult.joined);
       case RejectedFrame(:final reason):
         final host = _hostEndpoint!;
@@ -140,8 +192,26 @@ class RoomClient {
     if (previous == _State.joining) {
       _finishJoin(JoinResult.connectionLost);
     } else if (previous == _State.joined) {
+      _connection.add(false);
+      _trackMembers('$_hostName left');
       _messages.add(ChatMessage.system('$_hostName left'));
     }
+  }
+
+  /// Keeps [members] current from the host's "X joined" / "X left" lines.
+  void _trackMembers(String text) {
+    const joined = ' joined';
+    const left = ' left';
+    if (text.endsWith(joined)) {
+      _members.add(text.substring(0, text.length - joined.length));
+    } else if (text.endsWith(left)) {
+      if (!_members.remove(text.substring(0, text.length - left.length))) {
+        return;
+      }
+    } else {
+      return;
+    }
+    _membersChanged.add(null);
   }
 
   void _finishJoin(JoinResult result) {
