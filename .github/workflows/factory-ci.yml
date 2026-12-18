@@ -3,6 +3,8 @@ on:
   pull_request:
   push:
     branches: [main]
+permissions:
+  contents: write
 jobs:
   gate:
     runs-on: ubuntu-latest
@@ -17,3 +19,14 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug
+      - run: mv build/app/outputs/flutter-apk/app-debug.apk blue-debug.apk
+      # PRs: APK attached to the run, for testing before merge.
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with: { name: blue-debug-apk, path: blue-debug.apk }
+      # main: phone-downloadable APK on the Releases page.
+      - if: github.event_name == 'push'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          tag="build-${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" blue-debug.apk --title "Blue debug build ${GITHUB_RUN_NUMBER}" --notes "Commit ${GITHUB_SHA::7}. Download blue-debug.apk on your phone and install (allow unknown sources)." --latest
