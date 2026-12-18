@@ -12,7 +12,8 @@ void main() {
   testWidgets('home lists nearby rooms as wide names with one dot per member',
       (tester) async {
     final h = UiHarness();
-    await h.network.peer('h1').advertise('Kafa', members: 3);
+    final h1 = h.network.peer('h1');
+    await h1.advertise('Kafa', members: 3);
     await h.network.peer('h2').advertise('Studio');
     await h.pumpApp(tester);
 
@@ -25,7 +26,7 @@ void main() {
     expect(find.byType(AppBar), findsNothing);
 
     // A re-advertised room updates its dots in place.
-    await h.network.peer('h1').advertise('Kafa', members: 4);
+    await h1.advertise('Kafa', members: 4);
     await settle(tester);
     expect(find.text('Kafa'), findsOneWidget);
     expect(dotsIn('h1'), findsNWidgets(4));

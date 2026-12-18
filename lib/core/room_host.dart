@@ -33,6 +33,7 @@ class RoomHost {
 
   final _queue = SendQueue();
   final _messages = StreamController<ChatMessage>.broadcast();
+  final _membersOut = StreamController<List<String>>.broadcast();
   final Map<String, _PendingJoin> _pending = {};
   final Map<String, String> _members = {};
   final List<StreamSubscription<Object>> _subscriptions = [];
@@ -42,6 +43,13 @@ class RoomHost {
 
   /// Names of joined members, in join order (the host not included).
   List<String> get memberNames => List.unmodifiable(_members.values);
+
+  /// Everyone in the room: the host first, then members in join order.
+  List<String> get roomMembers =>
+      List.unmodifiable([hostName, ..._members.values]);
+
+  /// [roomMembers], each time it changes.
+  Stream<List<String>> get members => _membersOut.stream;
 
   /// Starts advertising the room and accepting joiners.
   Future<void> start() async {
@@ -62,7 +70,8 @@ class RoomHost {
   /// Stops advertising and disconnects everyone.
   Future<void> close() async {
     for (final sub in _subscriptions) {
-      await sub.cancel();
+      // Broadcast cancels finish at once; nothing to wait for.
+      unawaited(sub.cancel());
     }
     _subscriptions.clear();
     final endpoints = {..._members.keys, ..._pending.keys};
@@ -111,6 +120,7 @@ class RoomHost {
     _members[id] = pending.name;
     _sendTo(id, AcceptedFrame(hostName));
     _announce('${pending.name} joined');
+    _membersChanged();
   }
 
   void _onChat(String id, String text) {
@@ -131,7 +141,17 @@ class RoomHost {
     final name = _members.remove(id);
     if (name == null) return false;
     _announce('$name left');
+    _membersChanged();
     return true;
+  }
+
+  void _membersChanged() {
+    final names = roomMembers;
+    _membersOut.add(names);
+    _broadcast(MembersFrame(names));
+    if (_subscriptions.isNotEmpty) {
+      _queue.add(() => _transport.advertise(roomName, members: names.length));
+    }
   }
 
   void _announce(String text) {

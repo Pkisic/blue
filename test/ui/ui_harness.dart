@@ -55,7 +55,10 @@ class UiHarness {
     final client = RoomClient(network.peer(id));
     final room =
         await client.discoverRooms().firstWhere((r) => r.endpointId == 'me');
-    final result = await client.join(room, name: name, password: password);
+    final result = await drive(
+      tester,
+      client.join(room, name: name, password: password),
+    );
     expect(result, JoinResult.joined);
     await settle(tester);
     return client;
@@ -89,6 +92,28 @@ class UiHarness {
     await tester.tap(find.byKey(const Key('join-confirm')));
     await settle(tester);
   }
+}
+
+/// Waits for [future] while pumping frames, so work that depends on the
+/// app (fake async microtasks and frames) keeps moving.
+Future<T> drive<T>(WidgetTester tester, Future<T> future) async {
+  var done = false;
+  late T value;
+  Object? error;
+  future.then((v) {
+    value = v;
+    done = true;
+  }, onError: (Object e) {
+    error = e;
+    done = true;
+  });
+  for (var i = 0; i < 100 && !done; i++) {
+    await tester.idle();
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+  if (error != null) throw error!;
+  if (!done) fail('future did not complete');
+  return value;
 }
 
 /// Pumps frames for [steps] × 50 ms; never waits for the repeating pulse.

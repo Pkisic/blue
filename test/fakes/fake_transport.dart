@@ -105,7 +105,8 @@ class FakeTransport implements ChatTransport {
   Future<void> stop() async {
     network._advertised.remove(endpointId);
     for (final c in _discoveries) {
-      await c.close();
+      // Not awaited: close() on a cancelled controller never completes.
+      c.close();
     }
     _discoveries.clear();
   }
@@ -126,7 +127,7 @@ class FakeTransport implements ChatTransport {
       },
       onCancel: () {
         _activeDiscoveries--;
-        return sub?.cancel();
+        sub?.cancel();
       },
     );
     _discoveries.add(controller);

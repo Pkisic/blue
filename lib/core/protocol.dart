@@ -30,6 +30,9 @@ sealed class Frame {
           ),
         'system' => SystemFrame(json['text'] as String),
         'leave' => const LeaveFrame(),
+        'members' => MembersFrame(
+            (json['names'] as List<dynamic>).cast<String>().toList(),
+          ),
         _ => null,
       };
     } on Object {
@@ -139,4 +142,17 @@ class LeaveFrame extends Frame {
 
   @override
   String get type => 'leave';
+}
+
+/// Host → members: everyone in the room, host first, in join order.
+class MembersFrame extends Frame {
+  const MembersFrame(this.names);
+
+  final List<String> names;
+
+  @override
+  String get type => 'members';
+
+  @override
+  Map<String, Object?> toFields() => {'names': names};
 }

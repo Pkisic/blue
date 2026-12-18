@@ -25,13 +25,18 @@ enum JoinResult {
 /// Finds rooms, joins one with a password and chats in it.
 class RoomClient {
   RoomClient(this._transport) {
-    _transport.incoming.listen(_onIncoming);
-    _transport.disconnected.listen(_onDisconnected);
+    _subscriptions
+      ..add(_transport.incoming.listen(_onIncoming))
+      ..add(_transport.disconnected.listen(_onDisconnected));
   }
 
   final ChatTransport _transport;
   final _queue = SendQueue();
   final _messages = StreamController<ChatMessage>.broadcast();
+  final _members = StreamController<List<String>>.broadcast();
+  final _connection = StreamController<bool>.broadcast();
+  final List<StreamSubscription<Object>> _subscriptions = [];
+  List<String> _memberNames = const [];
 
   _State _state = _State.idle;
   String? _hostEndpoint;
@@ -45,6 +50,23 @@ class RoomClient {
   Stream<ChatMessage> get messages => _messages.stream;
 
   bool get isJoined => _state == _State.joined;
+
+  /// Everyone in the room as last sent by the host (host first).
+  List<String> get memberNames => _memberNames;
+
+  /// [memberNames], each time the host sends a new list.
+  Stream<List<String>> get members => _members.stream;
+
+  /// true when a join succeeds, false when the joined host is lost.
+  Stream<bool> get connection => _connection.stream;
+
+  /// Stops listening to the transport. The client is unusable afterwards.
+  void dispose() {
+    for (final sub in _subscriptions) {
+      sub.cancel();
+    }
+    _subscriptions.clear();
+  }
 
   /// Rooms advertised nearby.
   Stream<DiscoveredRoom> discoverRooms() => _transport.discoverRooms();
@@ -104,6 +126,9 @@ class RoomClient {
         _messages.add(ChatMessage.text(sender, text));
       case SystemFrame(:final text):
         _messages.add(ChatMessage.system(text));
+      case MembersFrame(:final names):
+        _memberNames = List.unmodifiable(names);
+        _members.add(_memberNames);
       default:
         break;
     }
@@ -119,6 +144,7 @@ class RoomClient {
         _password = null;
         _state = _State.joined;
         _finishJoin(JoinResult.joined);
+        _connection.add(true);
       case RejectedFrame(:final reason):
         final host = _hostEndpoint!;
         _state = _State.idle;
@@ -141,6 +167,7 @@ class RoomClient {
       _finishJoin(JoinResult.connectionLost);
     } else if (previous == _State.joined) {
       _messages.add(ChatMessage.system('$_hostName left'));
+      _connection.add(false);
     }
   }
 

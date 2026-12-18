@@ -3,13 +3,20 @@ import 'dart:typed_data';
 
 /// A room found while discovering nearby hosts.
 class DiscoveredRoom {
-  const DiscoveredRoom({required this.endpointId, required this.roomName});
+  const DiscoveredRoom({
+    required this.endpointId,
+    required this.roomName,
+    this.memberCount = 1,
+  });
 
   final String endpointId;
   final String roomName;
 
+  /// People in the room, the host included.
+  final int memberCount;
+
   @override
-  String toString() => 'DiscoveredRoom($endpointId, $roomName)';
+  String toString() => 'DiscoveredRoom($endpointId, $roomName, $memberCount)';
 }
 
 /// A payload received from a connected endpoint.
@@ -24,8 +31,9 @@ class IncomingBytes {
 /// nearby_connections (advertise = host a room, discover = search rooms,
 /// payloads = messages); tests use an in-memory fake.
 abstract class ChatTransport {
-  /// Makes this device discoverable as a room called [roomName].
-  Future<void> advertise(String roomName);
+  /// Makes this device discoverable as a room called [roomName] with
+  /// [members] people in it. Calling it again updates the advertisement.
+  Future<void> advertise(String roomName, {int members = 1});
 
   /// Stops advertising and discovering.
   Future<void> stop();
