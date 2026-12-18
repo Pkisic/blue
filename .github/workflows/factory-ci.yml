@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # started by update-prs after a branch is brought up to date
 permissions:
   contents: write
 jobs:
@@ -21,7 +22,7 @@ jobs:
       - run: flutter build apk --debug
       - run: mv build/app/outputs/flutter-apk/app-debug.apk blue-debug.apk
       # PRs: APK attached to the run, for testing before merge.
-      - if: github.event_name == 'pull_request'
+      - if: github.event_name != 'push'
         uses: actions/upload-artifact@v4
         with: { name: blue-debug-apk, path: blue-debug.apk }
       # main: phone-downloadable APK on the Releases page.
