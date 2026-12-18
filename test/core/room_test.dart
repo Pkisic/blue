@@ -217,4 +217,60 @@ void main() {
     await pumpEventQueue();
     expect(ana.log.where((m) => !m.isSystem), isEmpty);
   });
+
+  test(
+      'host broadcasts the member list on join and leave, clients expose it, and the room is re-advertised with its member count',
+      () async {
+    final h = Harness();
+    await h.startHost(hostName: 'Hana');
+    final hostLists = <List<String>>[];
+    h.host.members.listen(hostLists.add);
+    expect(h.host.roomMembers, ['Hana']);
+
+    final ana = await h.join('j1', 'Ana');
+    final anaLists = <List<String>>[];
+    ana.client.members.listen(anaLists.add);
+    expect(ana.client.memberNames, ['Hana', 'Ana']);
+
+    final bo = await h.join('j2', 'Bo');
+    expect(h.host.roomMembers, ['Hana', 'Ana', 'Bo']);
+    expect(ana.client.memberNames, ['Hana', 'Ana', 'Bo']);
+    expect(bo.client.memberNames, ['Hana', 'Ana', 'Bo']);
+    expect(anaLists.last, ['Hana', 'Ana', 'Bo']);
+
+    final watcher = h.network.peer('w');
+    final seen = <DiscoveredRoom>[];
+    watcher.discoverRooms().listen(seen.add);
+    await pumpEventQueue();
+    expect(seen.last.memberCount, 3);
+
+    await bo.client.leave();
+    await pumpEventQueue();
+    expect(h.host.roomMembers, ['Hana', 'Ana']);
+    expect(ana.client.memberNames, ['Hana', 'Ana']);
+    expect(hostLists.last, ['Hana', 'Ana']);
+    expect(seen.last.memberCount, 2);
+    expect(seen.last.endpointId, 'host');
+  });
+
+  test('client connection stream goes false when the host link is lost',
+      () async {
+    final h = Harness();
+    await h.startHost();
+    final client = RoomClient(h.network.peer('j1'));
+    final states = <bool>[];
+    client.connection.listen(states.add);
+    final room = await client.discoverRooms().first;
+    final result = await client.join(room, name: 'Ana', password: h.password);
+    await pumpEventQueue();
+    expect(result, JoinResult.joined);
+    expect(states, [true]);
+
+    h.network.dropConnection('j1');
+    await pumpEventQueue();
+    expect(states, [true, false]);
+    expect(client.isJoined, isFalse);
+
+    client.dispose();
+  });
 }

@@ -1,10 +1,21 @@
-import 'package:blue_chat/main.dart';
+import 'package:blue_chat/ui/app.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() {
-  testWidgets('app starts on the home page', (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+import 'fakes/fake_name_store.dart';
+import 'fakes/fake_permission_gate.dart';
+import 'fakes/fake_transport.dart';
 
-    expect(find.text('Flutter Demo Home Page'), findsOneWidget);
+void main() {
+  testWidgets('a fresh app starts on the name input', (tester) async {
+    await tester.pumpWidget(BlueApp(
+      transport: FakeNetwork().peer('me'),
+      nameStore: FakeNameStore(),
+      permissions: FakePermissionGate(),
+    ));
+    await tester.pump();
+
+    expect(find.byKey(const Key('name-input')), findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
   });
 }

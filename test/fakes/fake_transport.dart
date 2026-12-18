@@ -15,7 +15,7 @@ class SentFrame {
 /// In-memory hub that links any number of [FakeTransport] peers.
 class FakeNetwork {
   final Map<String, FakeTransport> _peers = {};
-  final Map<String, String> _advertised = {};
+  final Map<String, DiscoveredRoom> _advertised = {};
   final Set<String> _links = {};
   final StreamController<DiscoveredRoom> _advertisements =
       StreamController<DiscoveredRoom>.broadcast();
@@ -48,10 +48,19 @@ class FakeNetwork {
   Iterable<String> _linkedPeers(String id) =>
       _peers.keys.where((other) => other != id && isLinked(id, other)).toList();
 
-  void _advertise(String id, String roomName) {
-    _advertised[id] = roomName;
-    _advertisements.add(DiscoveredRoom(endpointId: id, roomName: roomName));
+  void _advertise(String id, String roomName, int members) {
+    final room = DiscoveredRoom(
+        endpointId: id, roomName: roomName, memberCount: members);
+    _advertised[id] = room;
+    _advertisements.add(room);
   }
+
+  /// Whether [endpointId] is currently advertising a room.
+  bool isAdvertising(String endpointId) => _advertised.containsKey(endpointId);
+
+  /// Number of peers currently listening to a discovery stream.
+  int get activeDiscoveries =>
+      _peers.values.fold(0, (n, p) => n + p._activeDiscoveries);
 
   void _link(String a, String b) => _links.add(_key(a, b));
 
@@ -76,6 +85,10 @@ class FakeTransport implements ChatTransport {
   final StreamController<String> _disconnected =
       StreamController<String>.broadcast();
   final List<StreamController<DiscoveredRoom>> _discoveries = [];
+  int _activeDiscoveries = 0;
+
+  /// Whether this peer is listening to a discovery stream right now.
+  bool get isDiscovering => _activeDiscoveries > 0;
 
   @override
   Stream<IncomingBytes> get incoming => _incoming.stream;
@@ -84,8 +97,8 @@ class FakeTransport implements ChatTransport {
   Stream<String> get disconnected => _disconnected.stream;
 
   @override
-  Future<void> advertise(String roomName) async {
-    network._advertise(endpointId, roomName);
+  Future<void> advertise(String roomName, {int members = 1}) async {
+    network._advertise(endpointId, roomName, members);
   }
 
   @override
@@ -103,16 +116,18 @@ class FakeTransport implements ChatTransport {
     StreamSubscription<DiscoveredRoom>? sub;
     controller = StreamController<DiscoveredRoom>(
       onListen: () {
-        network._advertised.forEach((id, name) {
-          if (id != endpointId) {
-            controller.add(DiscoveredRoom(endpointId: id, roomName: name));
-          }
+        _activeDiscoveries++;
+        network._advertised.forEach((id, room) {
+          if (id != endpointId) controller.add(room);
         });
         sub = network._advertisements.stream
             .where((room) => room.endpointId != endpointId)
             .listen(controller.add);
       },
-      onCancel: () => sub?.cancel(),
+      onCancel: () {
+        _activeDiscoveries--;
+        return sub?.cancel();
+      },
     );
     _discoveries.add(controller);
     return controller.stream;
